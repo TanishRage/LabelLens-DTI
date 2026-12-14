@@ -1,4 +1,5 @@
 import { analyzeIndianLabel, InvalidGeminiResponseError, type AnalysisPreferences } from "@/lib/gemini-analysis";
+import { ApiError } from "@google/genai";
 import { getSupabasePublicConfig } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -51,8 +52,8 @@ function parsePreferences(value: FormDataEntryValue | null): AnalysisPreferences
 
 export async function POST(request: Request) {
   const supabaseEnabled = getSupabasePublicConfig() !== null;
-  if (!supabaseEnabled && process.env.NODE_ENV === "production") {
-    return errorResponse("SUPABASE_NOT_CONFIGURED", "Authentication and private scan storage must be configured before production analysis is enabled.", 503);
+  if (!supabaseEnabled) {
+    return errorResponse("SUPABASE_NOT_CONFIGURED", "Authentication and private scan storage must be configured before analysis is enabled.", 503);
   }
 
   let supabase: Awaited<ReturnType<typeof createSupabaseServerClient>> | null = null;
@@ -113,7 +114,7 @@ export async function POST(request: Request) {
     return errorResponse("INVALID_IMAGE", "The uploaded file does not match its image format.", 400);
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     return errorResponse("AI_NOT_CONFIGURED", "Gemini is not configured on the server. Add GEMINI_API_KEY to the server environment.", 503);
   }
@@ -158,6 +159,17 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof InvalidGeminiResponseError) {
       return errorResponse("INVALID_AI_RESPONSE", "Gemini returned an incomplete label analysis. Please try again or review the label manually.", 502);
+    }
+    if (error instanceof ApiError) {
+      if ([401, 403, 404].includes(error.status) ||
+        (error.status === 400 && /api.?key.*(?:invalid|not valid)|invalid api.?key/i.test(error.message))) {
+        console.error("Gemini rejected the server API key or model configuration.", error.status);
+        return errorResponse("GEMINI_CONFIGURATION_INVALID", "Gemini rejected its server configuration. Verify GEMINI_API_KEY and GEMINI_MODEL.", 503);
+      }
+      if (error.status === 429) {
+        console.error("Gemini rate limit was reached.", error.status);
+        return errorResponse("GEMINI_RATE_LIMITED", "Gemini is temporarily rate-limited. Please try again shortly.", 503);
+      }
     }
     const errorName = error instanceof Error ? error.name : "UnknownError";
     console.error(`Gemini label analysis failed (${errorName}).`);

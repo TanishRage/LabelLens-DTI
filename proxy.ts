@@ -10,7 +10,15 @@ function isProtectedRoute(pathname: string) {
 
 export async function proxy(request: NextRequest) {
   const config = getSupabasePublicConfig();
-  if (!config) return NextResponse.next({ request });
+  if (!config) {
+    if (isProtectedRoute(request.nextUrl.pathname)) {
+      return new NextResponse("Authentication is not configured. Please try again later.", {
+        status: 503,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+    return NextResponse.next({ request });
+  }
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(config.url, config.publishableKey, {

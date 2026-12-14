@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowUpRight, ChevronRight, Trash2 } from "lucide-react";
-import type { Scan } from "@/lib/mock-data";
+import type { Scan } from "@/lib/app-model";
 import { ScoreBadge } from "./ui";
 import { useAppState } from "@/lib/app-state";
 

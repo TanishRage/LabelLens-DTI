@@ -1,5 +1,5 @@
 import type { NutritionTable } from "@/lib/indian-label";
-import type { Scan } from "@/lib/mock-data";
+import type { Scan } from "@/lib/app-model";
 
 export const comparisonMetrics = [
   { label: "Energy", key: "energyKcal", unit: "kcal" },

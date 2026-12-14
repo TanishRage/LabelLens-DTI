@@ -293,7 +293,7 @@ export function Scanner() {
         </section>}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <span className="flex items-center gap-1.5 text-[11px] text-[#849087]"><ShieldCheck size={14} className="text-forest" />Image stays local until you choose Analyze.</span>
-          <button type="button" disabled={analyzing} onClick={cameraOn ? stopCamera : startCamera} className="flex items-center gap-2 rounded-xl border border-[#e4e9e4] px-3.5 py-2.5 text-xs font-semibold text-[#536159] transition hover:border-[#c5d5c8] hover:bg-[#f8faf7] disabled:opacity-50"><Camera size={15} />{cameraOn ? "Close camera" : "Use camera"}</button>
+          <button type="button" disabled={analyzing} onClick={cameraOn ? stopCamera : startCamera} className="flex min-h-11 items-center gap-2 rounded-xl border border-[#e4e9e4] px-3.5 py-2.5 text-xs font-semibold text-[#536159] transition hover:border-[#c5d5c8] hover:bg-[#f8faf7] disabled:opacity-50"><Camera size={15} />{cameraOn ? "Close camera" : "Use camera"}</button>
         </div>
         {file && ocrReady && <button type="button" disabled={analyzing || readingLabel || !preparedImage || !isReady} onClick={() => { void analyzeProduct(); }} className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-forest text-sm font-semibold text-white transition hover:bg-[#126541] disabled:cursor-wait disabled:opacity-80">
           {analyzing ? <><LoaderCircle size={17} className="animate-spin" />Analyzing label with Gemini…</> : <><ScanLine size={17} />Analyze product label</>}

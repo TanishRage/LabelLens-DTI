@@ -149,6 +149,11 @@ test("rejects malformed or out-of-range Gemini output", () => {
   const analysis = validAnalysis();
   analysis.reliability.ocrConfidence = 140;
   assert.equal(isIndianLabelAnalysis(analysis), false);
+  analysis.reliability.ocrConfidence = Number.NaN;
+  assert.equal(isIndianLabelAnalysis(analysis), false);
+  analysis.reliability.ocrConfidence = 0;
+  analysis.facts.vegetarian.confidence = Number.NaN;
+  assert.equal(isIndianLabelAnalysis(analysis), false);
 });
 
 test("does not infer vegetarian status from OCR text signals alone", () => {

@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { defaultPreferences, recentScans, type DashboardSections, type Scan, type UserPreferences } from "@/lib/mock-data";
+import { defaultPreferences, type DashboardSections, type Scan, type UserPreferences } from "@/lib/app-model";
 import { isIndianLabelAnalysis } from "@/lib/indian-label";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
@@ -27,13 +27,6 @@ type PersistedPreferences = Omit<UserPreferences, "allergenAlerts" | "dashboardS
   dashboardSections?: Partial<DashboardSections>;
 };
 
-type PersistedState = {
-  scans?: Scan[];
-  preferences?: PersistedPreferences;
-  savedProductIds?: string[];
-};
-
-const STORAGE_KEY = "labellens.app-state.v1";
 const AppStateContext = createContext<AppStateValue | null>(null);
 
 function isIngredient(value: unknown) {
@@ -121,143 +114,92 @@ function isPreferences(value: unknown): value is PersistedPreferences {
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const remoteMode = isSupabaseConfigured();
-  const [scans, setScans] = useState(() => remoteMode ? [] : recentScans);
+  const [scans, setScans] = useState<Scan[]>([]);
   const [preferences, setPreferences] = useState(defaultPreferences);
   const [savedProductIds, setSavedProductIds] = useState<string[]>([]);
   const [account, setAccount] = useState<AppStateValue["account"]>(null);
   const [syncError, setSyncError] = useState("");
-  const [isReady, setIsReady] = useState(false);
+  const [isReady, setIsReady] = useState(!remoteMode);
   const preferenceSaveQueue = useRef(Promise.resolve());
 
   useEffect(() => {
-    if (remoteMode) {
-      let active = true;
-      let requestGeneration = 0;
-      const supabase = createSupabaseBrowserClient();
-      async function loadRemoteState() {
-        const generation = ++requestGeneration;
-        try {
-          const profileResponse = await fetch("/api/profile", { cache: "no-store" });
-          if (profileResponse.status === 401) {
-            if (active && generation === requestGeneration) setIsReady(true);
-            return;
-          }
-          if (!profileResponse.ok) throw new Error("Your account preferences could not be loaded.");
-          const profilePayload: unknown = await profileResponse.json();
-          const scansResponse = await fetch("/api/scans", { cache: "no-store" });
-          if (!scansResponse.ok) throw new Error("Your scan history could not be loaded.");
-          const scansPayload: unknown = await scansResponse.json();
-          if (typeof profilePayload !== "object" || profilePayload === null ||
-            typeof scansPayload !== "object" || scansPayload === null ||
-            !("scans" in scansPayload) || !isScanList(scansPayload.scans)) {
-            throw new Error("Your saved account data has an invalid format.");
-          }
-          const profileData = profilePayload as Record<string, unknown>;
-          if (active && generation === requestGeneration) {
-            setScans(scansPayload.scans);
-            setAccount({
-              fullName: typeof profileData.fullName === "string" ? profileData.fullName : "",
-              email: typeof profileData.email === "string" ? profileData.email : "",
+    if (!remoteMode) return;
+    let active = true;
+    let requestGeneration = 0;
+    const supabase = createSupabaseBrowserClient();
+    async function loadRemoteState() {
+      const generation = ++requestGeneration;
+      try {
+        const profileResponse = await fetch("/api/profile", { cache: "no-store" });
+        if (profileResponse.status === 401) {
+          if (active && generation === requestGeneration) setIsReady(true);
+          return;
+        }
+        if (!profileResponse.ok) throw new Error("Your account preferences could not be loaded.");
+        const profilePayload: unknown = await profileResponse.json();
+        const scansResponse = await fetch("/api/scans", { cache: "no-store" });
+        if (!scansResponse.ok) throw new Error("Your scan history could not be loaded.");
+        const scansPayload: unknown = await scansResponse.json();
+        if (typeof profilePayload !== "object" || profilePayload === null ||
+          typeof scansPayload !== "object" || scansPayload === null ||
+          !("scans" in scansPayload) || !isScanList(scansPayload.scans)) {
+          throw new Error("Your saved account data has an invalid format.");
+        }
+        const profileData = profilePayload as Record<string, unknown>;
+        if (active && generation === requestGeneration) {
+          setScans(scansPayload.scans);
+          setAccount({
+            fullName: typeof profileData.fullName === "string" ? profileData.fullName : "",
+            email: typeof profileData.email === "string" ? profileData.email : "",
+          });
+          if (profileData.preferences !== null && profileData.preferences !== undefined) {
+            if (!isPreferences(profileData.preferences)) throw new Error("Saved dietary preferences have an invalid format.");
+            const savedPreferences = profileData.preferences as PersistedPreferences;
+            setPreferences({
+              ...defaultPreferences,
+              ...savedPreferences,
+              dashboardSections: {
+                ...defaultPreferences.dashboardSections,
+                ...savedPreferences.dashboardSections,
+              },
             });
-            if (profileData.preferences !== null && profileData.preferences !== undefined) {
-              if (!isPreferences(profileData.preferences)) throw new Error("Saved dietary preferences have an invalid format.");
-              const savedPreferences = profileData.preferences as PersistedPreferences;
-              setPreferences({
-                ...defaultPreferences,
-                ...savedPreferences,
-                dashboardSections: {
-                  ...defaultPreferences.dashboardSections,
-                  ...savedPreferences.dashboardSections,
-                },
-              });
-            }
-            setSyncError("");
-            setIsReady(true);
           }
-        } catch (error) {
-          console.error("Could not load remote LabelLens data.", error instanceof Error ? error.message : "UnknownError");
-          if (active && generation === requestGeneration) {
-            setSyncError("Your saved account data could not be loaded. Refresh to try again.");
-            setIsReady(true);
-          }
+          setSyncError("");
+          setIsReady(true);
+        }
+      } catch (error) {
+        console.error("Could not load remote LabelLens data.", error instanceof Error ? error.message : "UnknownError");
+        if (active && generation === requestGeneration) {
+          setSyncError("Your saved account data could not be loaded. Refresh to try again.");
+          setIsReady(true);
         }
       }
-      const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-        window.setTimeout(() => {
-          if (!active) return;
-          if (session?.user) {
-            if (event === "SIGNED_IN" || event === "INITIAL_SESSION" || event === "USER_UPDATED") {
-              setScans([]);
-              setPreferences(defaultPreferences);
-              setAccount(null);
-              setIsReady(false);
-              void loadRemoteState();
-            }
-          } else if (event === "SIGNED_OUT" || event === "INITIAL_SESSION") {
-            requestGeneration += 1;
+    }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      window.setTimeout(() => {
+        if (!active) return;
+        if (session?.user) {
+          if (event === "SIGNED_IN" || event === "INITIAL_SESSION" || event === "USER_UPDATED") {
             setScans([]);
             setPreferences(defaultPreferences);
             setAccount(null);
-            setIsReady(true);
+            setIsReady(false);
+            void loadRemoteState();
           }
-        }, 0);
-      });
-      return () => {
-        active = false;
-        subscription.unsubscribe();
-      };
-    }
-
-    let restoredState: PersistedState | null = null;
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        if (typeof parsed === "object" && parsed !== null) {
-          const state = parsed as PersistedState;
-          if (state.scans !== undefined && !isScanList(state.scans)) {
-            throw new Error("Saved scan history has an invalid format.");
-          }
-          if (state.preferences !== undefined && !isPreferences(state.preferences)) {
-            throw new Error("Saved preferences have an invalid format.");
-          }
-          if (state.savedProductIds !== undefined && (!Array.isArray(state.savedProductIds) || !state.savedProductIds.every((id) => typeof id === "string"))) {
-            throw new Error("Saved product list has an invalid format.");
-          }
-          restoredState = state;
-        } else {
-          throw new Error("Saved LabelLens data has an invalid format.");
+        } else if (event === "SIGNED_OUT" || event === "INITIAL_SESSION") {
+          requestGeneration += 1;
+          setScans([]);
+          setPreferences(defaultPreferences);
+          setAccount(null);
+          setIsReady(true);
         }
-      }
-    } catch (error) {
-      console.error("Could not load local LabelLens data.", error);
-    }
-    const timer = window.setTimeout(() => {
-      if (restoredState?.scans) setScans(restoredState.scans);
-      if (restoredState?.preferences) {
-        setPreferences({
-          ...defaultPreferences,
-          ...restoredState.preferences,
-          dashboardSections: {
-            ...defaultPreferences.dashboardSections,
-            ...restoredState.preferences.dashboardSections,
-          },
-        });
-      }
-      if (restoredState?.savedProductIds) setSavedProductIds(restoredState.savedProductIds);
-      setIsReady(true);
-    }, 0);
-    return () => window.clearTimeout(timer);
+      }, 0);
+    });
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, [remoteMode]);
-
-  useEffect(() => {
-    if (!isReady || remoteMode) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ scans, preferences, savedProductIds }));
-    } catch (error) {
-      console.error("Could not save local LabelLens data.", error);
-    }
-  }, [isReady, remoteMode, scans, preferences, savedProductIds]);
 
   const addScan = useCallback((scan: Scan, id?: string) => {
     const savedScan = { ...scan, id: id ?? crypto.randomUUID() };

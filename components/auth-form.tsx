@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
+import { LoaderCircle } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { getSafeNextPath } from "@/lib/safe-redirect";
 import { Logo } from "@/components/ui";
@@ -16,11 +17,13 @@ const headings: Record<AuthMode, { title: string; description: string }> = {
   reset: { title: "Choose a new password", description: "Use at least 8 characters for your new password." },
 };
 
-export function AuthForm({ mode }: { mode: AuthMode }) {
+export function AuthForm({ mode, showCallbackError = false }: { mode: AuthMode; showCallbackError?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(showCallbackError
+    ? "That email link may have expired or could not be verified. Request a new link and try again."
+    : "");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -117,7 +120,8 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
           )}
           {error && <p role="alert" className="rounded-xl bg-[#fff0ed] px-3 py-2.5 text-xs leading-5 text-[#9a4337]">{error}</p>}
           {message && <p role="status" className="rounded-xl bg-[#edf6ef] px-3 py-2.5 text-xs leading-5 text-forest">{message}</p>}
-          <button type="submit" disabled={busy} className="w-full rounded-xl bg-forest px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#234a32] disabled:cursor-wait disabled:opacity-65">
+          <button type="submit" disabled={busy} aria-busy={busy} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-forest px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#234a32] disabled:cursor-wait disabled:opacity-65">
+            {busy && <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />}
             {busy ? "Please wait…" : mode === "login" ? "Sign in" : mode === "register" ? "Create account" : mode === "forgot" ? "Send reset link" : "Update password"}
           </button>
         </form>

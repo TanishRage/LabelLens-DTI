@@ -16,7 +16,6 @@ import {
   UserRound,
 } from "lucide-react";
 import { Logo } from "./ui";
-import { profile } from "@/lib/mock-data";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -77,8 +76,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }
 
-  const displayName = identity?.name || (remoteMode ? "Your account" : profile.name);
-  const displayEmail = identity?.email || (remoteMode ? "Signed-in account" : profile.email);
+  const displayName = identity?.name || "Your account";
+  const displayEmail = identity?.email || "Signed-in account";
   const initials = displayName === "Your account" ? "LL" : displayName.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   return (
     <div className="min-h-screen bg-canvas">
@@ -100,18 +99,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="rounded-2xl bg-[#f2f7f1] p-4">
             <span className="grid h-8 w-8 place-items-center rounded-xl bg-white text-forest"><Leaf size={16} /></span>
             <p className="mt-3 text-sm font-semibold text-ink">Small choices add up.</p>
-            <p className="mt-1 text-xs leading-5 text-muted">{remoteMode ? "Your scans are stored in your private account." : "Your scan history stays on this device. Keep learning what matters to you."}</p>
+            <p className="mt-1 text-xs leading-5 text-muted">Your scans are stored securely in your private account.</p>
             <Link href="/profile" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-forest">Your progress <ArrowUpRight size={13} /></Link>
           </div>
           <nav className="mt-5 space-y-1 border-t border-[#edf0ed] pt-4">
             <Link href="/profile#preferences" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium text-[#647169] hover:bg-[#f6f8f5]"><Settings2 size={17} />Settings</Link>
             <Link href="/profile#help" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium text-[#647169] hover:bg-[#f6f8f5]"><CircleHelp size={17} />Help & support</Link>
           </nav>
-          <Link href="/profile" className="mt-4 flex items-center gap-3 border-t border-[#edf0ed] pt-4">
+          <div className="mt-4 flex items-center gap-3 border-t border-[#edf0ed] pt-4">
+            <Link href="/profile" className="flex min-w-0 flex-1 items-center gap-3">
             <span className="grid h-9 w-9 place-items-center rounded-full bg-[#e7eee8] text-xs font-semibold text-forest">{initials}</span>
-            <span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-ink">{displayName}</span><span className="block truncate text-[11px] text-muted">{displayEmail}</span></span>
-            {remoteMode ? <button type="button" onClick={() => void signOut()} aria-label="Sign out" className="rounded-lg p-2 text-muted hover:bg-[#f4f6f3] hover:text-ink"><LogOut size={15} /></button> : <UserRound size={15} className="text-muted" />}
-          </Link>
+            <span className="min-w-0"><span className="block truncate text-xs font-semibold text-ink">{displayName}</span><span className="block truncate text-[11px] text-muted">{displayEmail}</span></span>
+            </Link>
+            {remoteMode ? <button type="button" onClick={() => void signOut()} aria-label="Sign out" className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-muted hover:bg-[#f4f6f3] hover:text-ink"><LogOut size={15} /></button> : <UserRound size={15} className="text-muted" />}
+          </div>
         </div>
       </aside>
       <div className="lg:pl-[248px]">
@@ -122,14 +123,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {authError && <span role="alert" className="hidden text-[10px] text-[#9a4337] sm:inline">{authError}</span>}
             <span className="hidden rounded-full bg-[#f1f5f1] px-3 py-1.5 text-[11px] font-medium text-[#65736a] sm:inline-flex"><span className="mr-1.5 mt-1 h-1.5 w-1.5 rounded-full bg-[#61a677]" />All caught up</span>
             <Link href="/profile#preferences" aria-label="Open preferences" className="grid h-9 w-9 place-items-center rounded-full text-[#708077] hover:bg-[#f4f6f3]"><Bell size={18} strokeWidth={1.8} /></Link>
-            {remoteMode && <button type="button" onClick={() => void signOut()} aria-label="Sign out" className="grid h-9 w-9 place-items-center rounded-full text-[#708077] hover:bg-[#f4f6f3] lg:hidden"><LogOut size={17} /></button>}
-            <Link href="/profile" className="grid h-8 w-8 place-items-center rounded-full bg-[#e7eee8] text-[11px] font-semibold text-forest lg:hidden">{initials}</Link>
+            {remoteMode && <button type="button" onClick={() => void signOut()} aria-label="Sign out" className="grid h-11 w-11 place-items-center rounded-full text-[#708077] hover:bg-[#f4f6f3] lg:hidden"><LogOut size={17} /></button>}
+            <Link href="/profile" className="grid h-11 w-11 place-items-center rounded-full bg-[#e7eee8] text-[11px] font-semibold text-forest lg:hidden">{initials}</Link>
           </div>
         </header>
         <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-[#e6eae5] bg-white/95 px-2 py-2 backdrop-blur lg:hidden">
           {mainLinks.slice(0, 4).map(({ href, label, icon: Icon }) => {
             const active = pathname === href || (href === "/analysis" && pathname.startsWith("/analysis/"));
-            return <Link key={href} href={href} className={`flex flex-col items-center gap-1 py-1 text-[9px] font-medium ${active ? "text-forest" : "text-[#87928b]"}`}><Icon size={18} />{label === "Product analysis" ? "Analysis" : label === "Compare products" ? "Compare" : label.replace(" a product", "")}</Link>;
+            return <Link key={href} href={href} className={`flex min-h-11 flex-col items-center justify-center gap-1 text-[9px] font-medium ${active ? "text-forest" : "text-[#87928b]"}`}><Icon size={18} />{label === "Product analysis" ? "Analysis" : label === "Compare products" ? "Compare" : label.replace(" a product", "")}</Link>;
           })}
         </nav>
         <main className="page-enter mx-auto min-h-[calc(100vh-68px)] max-w-[1440px] px-5 pb-24 pt-7 sm:px-8 sm:pt-9 lg:px-10 lg:pb-10">{children}</main>

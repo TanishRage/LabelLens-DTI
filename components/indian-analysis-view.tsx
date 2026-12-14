@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AlertTriangle, CircleHelp, Info, Leaf, ShieldCheck, Sparkles } from "lucide-react";
 import type { IndianLabelAnalysis, NutritionTable } from "@/lib/indian-label";
-import type { Scan, UserPreferences } from "@/lib/mock-data";
+import type { Scan, UserPreferences } from "@/lib/app-model";
 
 const ingredientCategories = {
   base: "Base ingredient",

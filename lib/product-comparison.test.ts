@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { IndianLabelAnalysis, NutritionTable } from "./indian-label.ts";
-import type { Scan } from "./mock-data.ts";
+import type { Scan } from "./app-model.ts";
 import { getComparableNutrition } from "./product-comparison.ts";
 
 function makeScan(basis: NutritionTable["basis"], servingSize: string | null, energy: number | null): Scan {

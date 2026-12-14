@@ -276,7 +276,8 @@ export function isIndianLabelAnalysis(value: unknown): value is IndianLabelAnaly
     !["green", "brown", "not_detected", "uncertain"].includes(String(vegetarian.mark)) ||
     !Array.isArray(vegetarian.evidence) || !vegetarian.evidence.every((item) => typeof item === "string") ||
     !["ocr", "image", "both", "unknown"].includes(String(vegetarian.source)) ||
-    typeof vegetarian.confidence !== "number" || vegetarian.confidence < 0 || vegetarian.confidence > 100) return false;
+    typeof vegetarian.confidence !== "number" || !Number.isFinite(vegetarian.confidence) ||
+    vegetarian.confidence < 0 || vegetarian.confidence > 100) return false;
   if (!Array.isArray(ingredients) || !ingredients.every((ingredient) =>
     isRecord(ingredient) &&
     typeof ingredient.name === "string" &&
@@ -308,6 +309,7 @@ export function isIndianLabelAnalysis(value: unknown): value is IndianLabelAnaly
     ["compatible", "potential_conflict", "not_indicated", "uncertain"].includes(String(item.status)) &&
     Array.isArray(item.evidence) && item.evidence.every((evidence) => typeof evidence === "string"))) return false;
   return typeof value.reliability.ocrConfidence === "number" &&
+    Number.isFinite(value.reliability.ocrConfidence) &&
     value.reliability.ocrConfidence >= 0 && value.reliability.ocrConfidence <= 100 &&
     Array.isArray(value.reliability.missingInformation) && value.reliability.missingInformation.every((item) => typeof item === "string") &&
     Array.isArray(value.reliability.uncertainNotes) && value.reliability.uncertainNotes.every((item) => typeof item === "string");

@@ -1,9 +1,10 @@
 # Supabase setup
 
-1. Create a Supabase project and copy its project URL and publishable key into `.env.local` using `.env.example`.
-2. Apply `migrations/20261213160000_initial_label_lens_schema.sql` to that project using the Supabase CLI or SQL editor. The migration is additive; it creates LabelLens tables, policies, functions, and the private `product-labels` bucket. It does not remove existing data. If a bucket with that ID already exists but does not have compatible private access and MIME/size limits, the migration stops and requires an administrator to review it; it does not change the existing bucket configuration.
-3. Configure Supabase Auth email/password sign-in and add the local and deployed `/auth/callback` URLs to the allowed redirect URLs.
-4. Configure the Gemini key as the server-only `GEMINI_API_KEY` environment variable in local development and Vercel. Do not add a service-role key; application requests use the authenticated user session and RLS.
-5. Redeploy after setting production environment variables.
+1. Create a dedicated Supabase project for LabelLens. Copy its project URL and publishable key into `.env.local` using `.env.example`. The application accepts `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` or the legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+2. Apply the migrations in order using the Supabase CLI or SQL editor. The initial migration creates profiles, products, ingredients, `product_scans`, related tables, policies, functions, and the private `product-labels` bucket. The signup migration repairs the profile-creation trigger and creates missing profiles/preferences for existing Auth users. The scans migration creates `scans` and `analysis_results`, copies existing `product_scans` rows without overwriting conflicts, and mirrors subsequent scan inserts/deletes while preserving the original table and its relationships. It enables owner-scoped RLS on both new tables. These migrations do not drop existing tables or rows. If a bucket with that ID already exists but does not have compatible private access and MIME/size limits, the initial migration stops and requires an administrator to review it; it does not change the existing bucket configuration.
+3. In Supabase Auth settings, enable new user signups and email/password sign-in. Email confirmation may remain enabled; users can access the dashboard after verifying their address through `/auth/callback`. There is no application-level administrator approval flag or approval policy in the schema.
+4. Add local and deployed `/auth/callback` URLs to Supabase's allowed redirect URLs.
+5. Configure `GEMINI_API_KEY` and (optionally) `GEMINI_MODEL` as server environment variables in local development and Vercel. Do not add a service-role key; application requests use the authenticated user session and RLS.
+6. Redeploy after setting production environment variables. Protected app routes and analysis remain unavailable until the Supabase public URL and key are configured.
 
 The migration has not been applied to a project by this repository. FSSAI numbers and AI-extracted product facts remain unverified unless an authorized verification workflow is added.

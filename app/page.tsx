@@ -31,8 +31,8 @@ export default function HomePage() {
           <Link href="/dashboard" className="transition hover:text-forest">Explore the app</Link>
         </nav>
         <div className="flex items-center gap-3">
-          <Link href="/login" className="hidden text-[13px] font-semibold text-[#55645b] hover:text-forest sm:block">Log in</Link>
-          <Button href="/scan" className="!min-h-10 !rounded-[10px] !px-4 !text-xs sm:!px-5 sm:!text-sm">Try a scan <ArrowRight size={15} /></Button>
+          <Link href="/login" className="inline-flex min-h-10 items-center rounded-[10px] px-3 text-[13px] font-semibold text-[#55645b] hover:text-forest">Login</Link>
+          <Button href="/register" className="!min-h-10 !rounded-[10px] !px-4 !text-xs sm:!px-5 sm:!text-sm">Get Started <ArrowRight size={15} /></Button>
         </div>
       </header>
 
@@ -46,7 +46,7 @@ export default function HomePage() {
             Food labels weren’t made to be easy. LabelLens turns the fine print into useful, human answers—so you can choose what feels right for you.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Button href="/scan" className="!min-h-12 !px-6">Scan your first product <ArrowRight size={16} /></Button>
+            <Button href="/register" className="!min-h-12 !px-6">Get Started <ArrowRight size={16} /></Button>
             <a href="#how-it-works" className="inline-flex min-h-12 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-[#516057] hover:bg-[#f5f7f4]">See how it works <ArrowDown size={15} /></a>
           </div>
           <div className="mt-9 flex items-center gap-3 text-xs text-[#7b867f]">
@@ -100,7 +100,7 @@ export default function HomePage() {
 
       <section id="how-it-works" className="bg-[#f6f8f4] py-20 sm:py-24">
         <div className="mx-auto grid max-w-7xl gap-12 px-5 sm:px-8 lg:grid-cols-[.8fr_1.2fr] lg:gap-20">
-          <div><p className="text-xs font-bold uppercase tracking-[.15em] text-forest">How LabelLens works</p><h2 className="mt-4 text-3xl font-semibold leading-tight tracking-[-1.4px] text-ink sm:text-[42px]">From label to “oh, I get it.”</h2><p className="mt-4 max-w-md text-sm leading-7 text-muted sm:text-base">A few seconds is all it takes to bring the details into focus. No nutrition degree required.</p><Button href="/scan" className="mt-7">Give it a try <ArrowUpRight size={15} /></Button></div>
+          <div><p className="text-xs font-bold uppercase tracking-[.15em] text-forest">How LabelLens works</p><h2 className="mt-4 text-3xl font-semibold leading-tight tracking-[-1.4px] text-ink sm:text-[42px]">From label to “oh, I get it.”</h2><p className="mt-4 max-w-md text-sm leading-7 text-muted sm:text-base">A few seconds is all it takes to bring the details into focus. No nutrition degree required.</p><Button href="/register" className="mt-7">Get started <ArrowUpRight size={15} /></Button></div>
           <div className="space-y-0">{[{ n: "01", title: "Point your camera", text: "Snap a photo of the ingredients or nutrition panel. We’ll take it from there." }, { n: "02", title: "Get the useful bits", text: "See ingredients in plain language, nutrition at a glance, and allergens to know about." }, { n: "03", title: "Choose with confidence", text: "Use clear, balanced insights to decide if it’s right for you. No grades, no guilt." }].map((step, index) => <div key={step.n} className={`flex gap-5 py-6 ${index ? "border-t border-[#e5eae3]" : "pt-1"}`}><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[#dce7dc] bg-white text-xs font-semibold text-forest">{step.n}</span><div><h3 className="text-base font-semibold text-ink">{step.title}</h3><p className="mt-1.5 max-w-lg text-sm leading-6 text-muted">{step.text}</p></div></div>)}</div>
         </div>
       </section>
@@ -108,7 +108,7 @@ export default function HomePage() {
       <section className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-24">
         <div className="relative overflow-hidden rounded-[28px] bg-[#176c49] px-7 py-12 text-white sm:px-12 sm:py-16">
           <div className="absolute -right-12 -top-32 h-80 w-80 rounded-full border border-white/10" /><div className="absolute -right-2 -top-20 h-60 w-60 rounded-full border border-white/10" />
-          <div className="relative max-w-[600px]"><span className="text-xs font-semibold uppercase tracking-[.15em] text-[#c5e0ca]">A little more informed. Every day.</span><h2 className="mt-4 text-3xl font-semibold leading-tight tracking-[-1.2px] sm:text-[42px]">Curiosity looks good on you.</h2><p className="mt-4 text-sm leading-7 text-[#d6e8db] sm:text-base">Start with something in your kitchen. Your next label might make a little more sense.</p><Button href="/scan" variant="white" className="mt-7">Scan a product <ArrowRight size={15} /></Button></div>
+          <div className="relative max-w-[600px]"><span className="text-xs font-semibold uppercase tracking-[.15em] text-[#c5e0ca]">A little more informed. Every day.</span><h2 className="mt-4 text-3xl font-semibold leading-tight tracking-[-1.2px] sm:text-[42px]">Curiosity looks good on you.</h2><p className="mt-4 text-sm leading-7 text-[#d6e8db] sm:text-base">Start with something in your kitchen. Your next label might make a little more sense.</p><Button href="/register" variant="white" className="mt-7">Get started <ArrowRight size={15} /></Button></div>
         </div>
       </section>
 

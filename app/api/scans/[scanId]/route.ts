@@ -13,7 +13,7 @@ export async function GET(_request: Request, context: RouteContext) {
     if (!user) return Response.json({ error: "Sign in to retrieve a scan image." }, { status: 401 });
 
     const { data: scan, error } = await supabase
-      .from("product_scans")
+      .from("scans")
       .select("original_image_path")
       .eq("id", scanId)
       .eq("user_id", user.id)

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, ChevronDown, Minus } from "lucide-react";
 import { useAppState } from "@/lib/app-state";
-import type { Scan, UserPreferences } from "@/lib/mock-data";
+import type { Scan, UserPreferences } from "@/lib/app-model";
 import { comparisonMetrics, formatComparisonValue, getComparableNutrition } from "@/lib/product-comparison";
 
 function getBasisLabel(scan: Scan) {

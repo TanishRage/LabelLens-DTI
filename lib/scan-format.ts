@@ -1,5 +1,5 @@
 import type { IndianLabelAnalysis, NutritionTable } from "@/lib/indian-label";
-import type { Scan } from "@/lib/mock-data";
+import type { Scan } from "@/lib/app-model";
 
 export function scanFromAnalysis(
   analysis: IndianLabelAnalysis,

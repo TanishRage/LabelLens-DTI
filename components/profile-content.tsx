@@ -7,7 +7,7 @@ import { AppShell } from "@/components/app-shell";
 import { ScanList } from "@/components/scan-list";
 import { PageTitle, SectionHeading } from "@/components/ui";
 import { useAppState } from "@/lib/app-state";
-import { defaultPreferences, profile, type UserPreferences } from "@/lib/mock-data";
+import { defaultPreferences, type UserPreferences } from "@/lib/app-model";
 
 const preferenceOptions = [
   "Plant-forward",
@@ -29,7 +29,7 @@ const dashboardOptions: { key: keyof NonNullable<UserPreferences["dashboardSecti
 ];
 
 export function ProfileContent() {
-  const { scans, preferences, updatePreferences, account, remoteMode, syncError } = useAppState();
+  const { scans, preferences, updatePreferences, account, syncError } = useAppState();
   const dashboardSections = preferences.dashboardSections ?? defaultPreferences.dashboardSections;
   const [ingredientInput, setIngredientInput] = useState("");
   const [ingredientError, setIngredientError] = useState("");
@@ -78,7 +78,7 @@ export function ProfileContent() {
       <div className="grid min-w-0 gap-6 xl:grid-cols-[.8fr_1.2fr]">
         <div className="min-w-0 space-y-5">
           <section id="account" className="scroll-mt-24 rounded-2xl border border-[#e8ece7] bg-white p-5 sm:p-6">
-            <div className="flex items-center gap-4"><span className="grid h-[58px] w-[58px] place-items-center rounded-full bg-[#e7eee8] text-lg font-semibold text-forest">{account?.fullName ? account.fullName.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase() : profile.initials}</span><div><h2 className="text-base font-semibold text-ink">{account?.fullName || (remoteMode ? "Your account" : profile.name)}</h2><p className="mt-1 text-xs text-muted">{account?.email || (remoteMode ? "" : profile.email)}</p></div></div>
+            <div className="flex items-center gap-4"><span className="grid h-[58px] w-[58px] place-items-center rounded-full bg-[#e7eee8] text-lg font-semibold text-forest">{account?.fullName ? account.fullName.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase() : "LL"}</span><div><h2 className="text-base font-semibold text-ink">{account?.fullName || "Your account"}</h2><p className="mt-1 text-xs text-muted">{account?.email || ""}</p></div></div>
             <div className="mt-5 grid grid-cols-2 gap-3 border-t border-[#eef0ec] pt-5"><div><p className="text-[10px] font-medium uppercase tracking-[.1em] text-[#929d95]">Scans in history</p><p className="mt-1.5 text-xl font-semibold text-ink">{scans.length}</p></div><div><p className="text-[10px] font-medium uppercase tracking-[.1em] text-[#929d95]">Preferences set</p><p className="mt-1.5 text-xl font-semibold text-ink">{preferences.dietaryPreferences.length + [preferences.vegetarian, preferences.vegan, preferences.avoidGluten, preferences.avoidLactose].filter(Boolean).length}</p></div></div>
           </section>
           <section id="preferences" className="scroll-mt-24 rounded-2xl border border-[#e8ece7] bg-white p-5 sm:p-6">
@@ -117,14 +117,14 @@ export function ProfileContent() {
             <div className="mt-3 flex flex-wrap gap-2">{preferences.monitoredIngredients.map((item) => <span key={item} className="inline-flex items-center gap-1 rounded-full bg-[#f4f6f2] px-3 py-1.5 text-xs text-[#56645a]">{item}<button type="button" aria-label={`Remove ${item} from monitored ingredients`} onClick={() => updatePreferences({ ...preferences, monitoredIngredients: preferences.monitoredIngredients.filter((name) => name !== item) })} className="ml-1 rounded-full text-[#829087] hover:text-[#a14536]"><X size={12} /></button></span>)}</div>
           </section>
           <section className="overflow-hidden rounded-2xl border border-[#e8ece7] bg-white">
-            {[{ label: "Account details", icon: UserRound, href: "#account" }, { label: "Privacy & local data", icon: LockKeyhole, href: "#privacy" }, { label: "Preferences", icon: Bell, href: "#preferences" }, { label: "Help & support", icon: CircleHelp, href: "#help" }].map(({ label, icon: Icon, href }, index) => <a key={label} href={href} className={`flex w-full items-center gap-3 px-5 py-4 text-left transition hover:bg-[#fafbf9] ${index ? "border-t border-[#eff1ee]" : ""}`}><Icon size={16} className="text-[#718078]" /><span className="flex-1 text-xs font-medium text-[#46554b]">{label}</span><ChevronRight size={15} className="text-[#9ca69e]" /></a>)}
+            {[{ label: "Account details", icon: UserRound, href: "#account" }, { label: "Privacy & data", icon: LockKeyhole, href: "#privacy" }, { label: "Preferences", icon: Bell, href: "#preferences" }, { label: "Help & support", icon: CircleHelp, href: "#help" }].map(({ label, icon: Icon, href }, index) => <a key={label} href={href} className={`flex w-full items-center gap-3 px-5 py-4 text-left transition hover:bg-[#fafbf9] ${index ? "border-t border-[#eff1ee]" : ""}`}><Icon size={16} className="text-[#718078]" /><span className="flex-1 text-xs font-medium text-[#46554b]">{label}</span><ChevronRight size={15} className="text-[#9ca69e]" /></a>)}
           </section>
         </div>
         <section className="min-w-0"><SectionHeading title="Your scan history" /><ScanList scans={scans} /><Link href="/scan" className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-dashed border-[#d9e1d9] bg-white py-3.5 text-xs font-semibold text-forest transition hover:bg-[#f6faf5]"><ScanLine size={15} />Explore another product <ArrowRight size={14} /></Link></section>
       </div>
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         {syncError && <p role="alert" className="rounded-xl border border-[#f1d8d2] bg-[#fff4f1] p-4 text-xs leading-5 text-[#914538] md:col-span-2">{syncError}</p>}
-        <section id="privacy" className="scroll-mt-24 rounded-2xl border border-[#e8ece7] bg-white p-5"><h2 className="text-xs font-semibold text-ink">Privacy & data</h2><p className="mt-2 text-xs leading-5 text-muted">{remoteMode ? "Your scan history, extracted label text, analysis, preferences, and uploaded label images are stored in your private account. Images are private and available only through short-lived signed links." : "Scan history and preferences are stored in this browser. When you request analysis, the compressed label image and OCR text are sent to Gemini through LabelLens and are not saved to an account. Review your AI provider’s data terms before uploading sensitive labels."}</p></section>
+        <section id="privacy" className="scroll-mt-24 rounded-2xl border border-[#e8ece7] bg-white p-5"><h2 className="text-xs font-semibold text-ink">Privacy & data</h2><p className="mt-2 text-xs leading-5 text-muted">Your scan history, extracted label text, analysis, and preferences are stored in your private account. Label images are private and available only through short-lived signed links. The compressed image and OCR text are sent to Gemini for analysis.</p></section>
         <section id="help" className="scroll-mt-24 rounded-2xl border border-[#e8ece7] bg-white p-5"><h2 className="text-xs font-semibold text-ink">Help & support</h2><p className="mt-2 text-xs leading-5 text-muted">OCR and AI interpretation can miss details or be uncertain. Always check product packaging for accurate ingredient and allergen information; this is not medical advice.</p></section>
       </div>
     </AppShell>

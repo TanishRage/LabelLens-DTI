@@ -6,7 +6,7 @@ import { AppShell } from "@/components/app-shell";
 import { ScanList } from "@/components/scan-list";
 import { Button, SectionHeading } from "@/components/ui";
 import { useAppState } from "@/lib/app-state";
-import { defaultPreferences } from "@/lib/mock-data";
+import { defaultPreferences } from "@/lib/app-model";
 
 export function DashboardContent() {
   const { scans, savedProductIds, isReady, preferences, account, remoteMode } = useAppState();
