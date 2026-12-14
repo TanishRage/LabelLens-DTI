@@ -2,6 +2,7 @@ import { analyzeIndianLabel, InvalidGeminiResponseError, type AnalysisPreference
 import { ApiError } from "@google/genai";
 import { getSupabasePublicConfig } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { summarizeServerError } from "@/lib/server-error-diagnostics";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -51,8 +52,19 @@ function parsePreferences(value: FormDataEntryValue | null): AnalysisPreferences
 }
 
 export async function POST(request: Request) {
-  const supabaseEnabled = getSupabasePublicConfig() !== null;
+  let supabaseEnabled: boolean;
+  try {
+    supabaseEnabled = getSupabasePublicConfig() !== null;
+  } catch (error) {
+    console.error("Supabase public configuration is invalid.", summarizeServerError(error));
+    return errorResponse("SUPABASE_CONFIGURATION_INVALID", "Authentication and private scan storage are not configured correctly.", 503);
+  }
   if (!supabaseEnabled) {
+    console.error("Supabase public configuration is incomplete.", {
+      hasUrl: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL),
+      hasPublishableKey: Boolean(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY),
+      hasAnonKey: Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
+    });
     return errorResponse("SUPABASE_NOT_CONFIGURED", "Authentication and private scan storage must be configured before analysis is enabled.", 503);
   }
 
@@ -62,11 +74,14 @@ export async function POST(request: Request) {
     try {
       supabase = await createSupabaseServerClient();
       const { data, error } = await supabase.auth.getUser();
-      if (error) return errorResponse("AUTH_UNAVAILABLE", "Your account could not be verified right now.", 503);
+      if (error) {
+        console.error("Could not verify the scan session.", summarizeServerError(error));
+        return errorResponse("AUTH_UNAVAILABLE", "Your account could not be verified right now.", 503);
+      }
       if (!data.user) return errorResponse("AUTH_REQUIRED", "Sign in before analyzing a product label.", 401);
       userId = data.user.id;
     } catch (error) {
-      console.error("Could not verify the scan session.", error instanceof Error ? error.name : "UnknownError");
+      console.error("Could not verify the scan session.", summarizeServerError(error));
       return errorResponse("AUTH_UNAVAILABLE", "Your account could not be verified right now.", 503);
     }
   }
@@ -116,6 +131,7 @@ export async function POST(request: Request) {
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
+    console.error("Gemini analysis is disabled because GEMINI_API_KEY is missing from the server environment.");
     return errorResponse("AI_NOT_CONFIGURED", "Gemini is not configured on the server. Add GEMINI_API_KEY to the server environment.", 503);
   }
 
@@ -125,16 +141,17 @@ export async function POST(request: Request) {
     try {
       const { data, error } = await supabase.rpc("labellens_consume_rate_limit", { p_action: "analyze" });
       if (error) {
-        console.error("Could not apply the account analysis rate limit.", error.code);
+        console.error("Could not apply the account analysis rate limit.", summarizeServerError(error));
         return errorResponse("RATE_LIMIT_UNAVAILABLE", "Label analysis is temporarily unavailable. Please try again shortly.", 503);
       }
       rateData = data;
     } catch (error) {
-      console.error("Could not apply the account analysis rate limit.", error instanceof Error ? error.name : "UnknownError");
+      console.error("Could not apply the account analysis rate limit.", summarizeServerError(error));
       return errorResponse("RATE_LIMIT_UNAVAILABLE", "Label analysis is temporarily unavailable. Please try again shortly.", 503);
     }
     const limit = Array.isArray(rateData) ? rateData[0] : null;
     if (typeof limit !== "object" || limit === null || typeof limit.allowed !== "boolean") {
+      console.error("The account analysis rate limit returned an invalid response shape.");
       return errorResponse("RATE_LIMIT_UNAVAILABLE", "Label analysis is temporarily unavailable. Please try again shortly.", 503);
     }
     if (!limit.allowed) {
@@ -163,16 +180,18 @@ export async function POST(request: Request) {
     if (error instanceof ApiError) {
       if ([401, 403, 404].includes(error.status) ||
         (error.status === 400 && /api.?key.*(?:invalid|not valid)|invalid api.?key/i.test(error.message))) {
-        console.error("Gemini rejected the server API key or model configuration.", error.status);
+        console.error("Gemini rejected the server API key or model configuration.", {
+          ...summarizeServerError(error),
+          model: process.env.GEMINI_MODEL?.trim() || "default",
+        });
         return errorResponse("GEMINI_CONFIGURATION_INVALID", "Gemini rejected its server configuration. Verify GEMINI_API_KEY and GEMINI_MODEL.", 503);
       }
       if (error.status === 429) {
-        console.error("Gemini rate limit was reached.", error.status);
+        console.error("Gemini rate limit was reached.", summarizeServerError(error));
         return errorResponse("GEMINI_RATE_LIMITED", "Gemini is temporarily rate-limited. Please try again shortly.", 503);
       }
     }
-    const errorName = error instanceof Error ? error.name : "UnknownError";
-    console.error(`Gemini label analysis failed (${errorName}).`);
+    console.error("Gemini label analysis failed.", summarizeServerError(error));
     return errorResponse("AI_ANALYSIS_FAILED", "Gemini could not analyze this label right now. Please try again.", 502);
   }
   if (!supabase || !userId || !scanId) return Response.json({ analysis }, { headers: { "Cache-Control": "private, no-store" } });
@@ -184,7 +203,7 @@ export async function POST(request: Request) {
       .from("product-labels")
       .upload(imagePath, bytes, { contentType: image.type, upsert: false });
     if (uploadError) {
-      console.error("Could not store the private product label image.", uploadError.name);
+      console.error("Could not store the private product label image.", summarizeServerError(uploadError));
       return errorResponse("IMAGE_STORAGE_FAILED", "Analysis completed, but the private label image could not be stored. Please retry.", 503);
     }
     imageUploaded = true;
@@ -197,21 +216,20 @@ export async function POST(request: Request) {
       p_analysis: analysis,
     });
     if (saveError) {
-      console.error("Could not save the analyzed product scan.", saveError.code);
+      console.error("Could not save the analyzed product scan.", summarizeServerError(saveError));
       const { error: cleanupError } = await supabase.storage.from("product-labels").remove([imagePath]);
-      if (cleanupError) console.error("Could not clean up an unlinked private label image.", cleanupError.name);
+      if (cleanupError) console.error("Could not clean up an unlinked private label image.", summarizeServerError(cleanupError));
       return errorResponse("SCAN_SAVE_FAILED", "Analysis completed, but the scan could not be saved to your account.", 503);
     }
     return Response.json({ analysis, scanId }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
-    const errorName = error instanceof Error ? error.name : "UnknownError";
-    console.error(`Could not persist the analyzed product scan (${errorName}).`);
+    console.error("Could not persist the analyzed product scan.", summarizeServerError(error));
     if (imageUploaded) {
       try {
         const { error: cleanupError } = await supabase.storage.from("product-labels").remove([imagePath]);
-        if (cleanupError) console.error("Could not clean up an unlinked private label image.", cleanupError.name);
+        if (cleanupError) console.error("Could not clean up an unlinked private label image.", summarizeServerError(cleanupError));
       } catch (cleanupError) {
-        console.error("Could not clean up an unlinked private label image.", cleanupError instanceof Error ? cleanupError.name : "UnknownError");
+        console.error("Could not clean up an unlinked private label image.", summarizeServerError(cleanupError));
       }
     }
     return errorResponse("SCAN_SAVE_FAILED", "Analysis completed, but the scan could not be saved to your account.", 503);

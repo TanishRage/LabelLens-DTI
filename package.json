@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "node --experimental-strip-types --test lib/indian-label.test.ts lib/product-comparison.test.ts lib/safe-redirect.test.ts"
+    "test": "node --experimental-strip-types --test lib/indian-label.test.ts lib/product-comparison.test.ts lib/safe-redirect.test.ts lib/server-error-diagnostics.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.31.0",

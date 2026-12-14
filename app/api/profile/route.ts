@@ -1,4 +1,5 @@
 import { getAuthenticatedSupabaseClient } from "@/lib/supabase/server";
+import { summarizeServerError } from "@/lib/server-error-diagnostics";
 
 type PreferencePayload = {
   dietaryPreferences: string[];
@@ -61,7 +62,10 @@ function errorResponse(status: number, message: string) {
 export async function GET() {
   try {
     const { supabase, user, error: authError } = await getAuthenticatedSupabaseClient();
-    if (authError) return errorResponse(503, "Your account could not be verified right now.");
+    if (authError) {
+      console.error("Could not verify the LabelLens profile session.", summarizeServerError(authError));
+      return errorResponse(503, "Your account could not be verified right now.");
+    }
     if (!user) return errorResponse(401, "Sign in to access your account.");
 
     const [profileResult, preferencesResult] = await Promise.all([
@@ -69,7 +73,8 @@ export async function GET() {
       supabase.from("user_preferences").select("*").eq("user_id", user.id).maybeSingle(),
     ]);
     if (profileResult.error || preferencesResult.error) {
-      console.error("Could not load LabelLens profile data.", profileResult.error?.code ?? preferencesResult.error?.code);
+      if (profileResult.error) console.error("Could not load LabelLens profile row.", summarizeServerError(profileResult.error));
+      if (preferencesResult.error) console.error("Could not load LabelLens preferences row.", summarizeServerError(preferencesResult.error));
       return errorResponse(503, "Your account details could not be loaded.");
     }
 
@@ -90,7 +95,7 @@ export async function GET() {
       } : null,
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
-    console.error("Supabase profile request failed.", error instanceof Error ? error.name : "UnknownError");
+    console.error("Supabase profile request failed.", summarizeServerError(error));
     return errorResponse(503, "Your account details could not be loaded.");
   }
 }
@@ -114,13 +119,16 @@ export async function PUT(request: Request) {
 
   try {
     const { supabase, user, error: authError } = await getAuthenticatedSupabaseClient();
-    if (authError) return errorResponse(503, "Your account could not be verified right now.");
+    if (authError) {
+      console.error("Could not verify the LabelLens profile update session.", summarizeServerError(authError));
+      return errorResponse(503, "Your account could not be verified right now.");
+    }
     if (!user) return errorResponse(401, "Sign in to update your account.");
 
     if (fullName !== undefined) {
       const { error } = await supabase.from("profiles").update({ full_name: fullName.trim(), updated_at: new Date().toISOString() }).eq("id", user.id);
       if (error) {
-        console.error("Could not save LabelLens profile details.", error.code);
+        console.error("Could not save LabelLens profile details.", summarizeServerError(error));
         return errorResponse(503, "Your profile details could not be saved.");
       }
     }
@@ -137,12 +145,12 @@ export async function PUT(request: Request) {
       updated_at: new Date().toISOString(),
     }, { onConflict: "user_id" });
     if (error) {
-      console.error("Could not save LabelLens preferences.", error.code);
+      console.error("Could not save LabelLens preferences.", summarizeServerError(error));
       return errorResponse(503, "Your preferences could not be saved.");
     }
     return Response.json({ saved: true }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
-    console.error("Supabase profile update failed.", error instanceof Error ? error.name : "UnknownError");
+    console.error("Supabase profile update failed.", summarizeServerError(error));
     return errorResponse(503, "Your profile could not be saved.");
   }
 }
