@@ -5,7 +5,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { summarizeServerError } from "@/lib/server-error-diagnostics";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const maxRequestBytes = 5 * 1024 * 1024;
 const maxImageBytes = 3 * 1024 * 1024;
