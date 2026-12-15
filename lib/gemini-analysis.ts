@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI, Type, ApiError } from "@google/genai";
 import type { Schema } from "@google/genai";
 import {
   applyLabelSignals,
@@ -226,30 +226,92 @@ export async function analyzeIndianLabel(input: {
     `Deterministic label signals from OCR: ${JSON.stringify(signals)}`,
     `User preferences for tentative compatibility only: ${JSON.stringify(input.preferences)}`,
   ].join("\n\n");
+const geminiStartedAt = Date.now();
 
-  const response = await client.models.generateContent({
-    model,
-    contents: [{
-      role: "user",
-      parts: [
-        { text: prompt },
-        { inlineData: { mimeType: input.image.mimeType, data: input.image.base64 } },
-      ],
-    }],
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: INDIAN_LABEL_ANALYSIS_SCHEMA,
-      temperature: 0.1,
-    },
-  });
+console.log("[LabelLens] Gemini request started", {
+  model,
+  imageBase64Chars: input.image.base64.length,
+  ocrCharacters: input.ocrText.length,
+});
 
-  if (!response.text) throw new InvalidGeminiResponseError();
-  let parsed: unknown;
+
+let response;
+
+const maxAttempts = 3;
+
+for (let attempt = 1; attempt <= maxAttempts; attempt++) {
   try {
-    parsed = JSON.parse(response.text);
-  } catch {
-    throw new InvalidGeminiResponseError();
+    console.log(`[LabelLens] Gemini attempt ${attempt}/${maxAttempts}`, {
+      model,
+    });
+
+    response = await client.models.generateContent({
+      model,
+      contents: [{
+        role: "user",
+        parts: [
+          { text: prompt },
+          {
+            inlineData: {
+              mimeType: input.image.mimeType,
+              data: input.image.base64,
+            },
+          },
+        ],
+      }],
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: INDIAN_LABEL_ANALYSIS_SCHEMA,
+        temperature: 0.1,
+      },
+    });
+
+    console.log("[LabelLens] Gemini request succeeded", { attempt });
+    break;
+
+  } catch (error) {
+    const status = error instanceof ApiError ? error.status : undefined;
+
+    console.error("[LabelLens] Gemini attempt failed", {
+      attempt,
+      status,
+      message: error instanceof Error ? error.message : String(error),
+    });
+
+    if (status !== 503 || attempt === maxAttempts) {
+      throw error;
+    }
+
+    const delay = 1000 * Math.pow(2, attempt - 1);
+
+    console.log(`[LabelLens] Retrying in ${delay}ms`);
+
+    await new Promise(resolve => setTimeout(resolve, delay));
   }
-  if (!isIndianLabelAnalysis(parsed)) throw new InvalidGeminiResponseError();
-  return applyLabelSignals(parsed, signals, input.ocrConfidence);
+}
+
+if (!response) {
+  throw new Error("Gemini failed to return a response.");
+}
+
+
+console.log("[LabelLens] Gemini request completed", {
+  durationMs: Date.now() - geminiStartedAt,
+});
+
+if (!response.text) throw new InvalidGeminiResponseError();
+
+let parsed: unknown;
+
+try {
+  parsed = JSON.parse(response.text);
+} catch {
+  throw new InvalidGeminiResponseError();
+}
+
+if (!isIndianLabelAnalysis(parsed)) {
+  throw new InvalidGeminiResponseError();
+}
+
+return applyLabelSignals(parsed, signals, input.ocrConfidence);
 }
