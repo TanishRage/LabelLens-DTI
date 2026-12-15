@@ -7,3 +7,6 @@ npm-debug.log*
 
 .env*
 !.env.example
+# Supabase local temporary files
+supabase/.temp/
+supabase/.branches/
