@@ -278,15 +278,31 @@ for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       message: error instanceof Error ? error.message : String(error),
     });
 
-    if (status !== 503 || attempt === maxAttempts) {
-      throw error;
-    }
+    const message =
+  error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
 
-    const delay = 1000 * Math.pow(2, attempt - 1);
+const isTemporaryError = status === 429 || status === 503;
 
-    console.log(`[LabelLens] Retrying in ${delay}ms`);
+const isDailyQuotaError =
+  /per.day|daily quota|billing|limit:\s*0|free_tier/.test(message);
 
-    await new Promise(resolve => setTimeout(resolve, delay));
+if (
+  !isTemporaryError ||
+  isDailyQuotaError ||
+  attempt === maxAttempts
+) {
+  throw error;
+}
+
+const delay = 1500 * Math.pow(2, attempt - 1);
+
+console.log("[LabelLens] Retrying temporary Gemini error", {
+  status,
+  attempt,
+  delay,
+});
+
+await new Promise(resolve => setTimeout(resolve, delay));
   }
 }
 
